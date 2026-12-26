@@ -8,6 +8,10 @@ release/
 _parts/
 _write_helper.py
 *.log
+android/.gradle/
+android/local.properties
+android/**/build/
+.venv/
 *.spec.bak
 .DS_Store
 AGENTS.md

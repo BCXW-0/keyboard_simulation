@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Keyboard Simulation</string>
-    <string name="ime_name">Keyboard Simulation</string>
+    <string name="app_name">键盘中转 · 内容准备</string>
+    <string name="ime_name">键盘中转</string>
+    <string name="countdown_progress">将在 %1$d 秒后开始 · %2$d 单元</string>
+    <string name="submitted_progress">已提交 %1$d / %2$d 单元%3$s</string>
+    <string name="settings_summary">%1$s · %2$s / %3$d ms</string>
+    <string name="content_summary">%1$d 个 Unicode 码点 · %2$d 行</string>
+    <string name="clean_preview_summary">原文 %1$d 码点 → 清洗后 %2$d 码点（预览前 300 码点）</string>
+    <string name="input_too_long">本次输入超过 200,000 个 UTF-16 单元，已拒绝；请分批准备内容。</string>
+    <string name="clipboard_too_long">剪贴板超过 200,000 个 UTF-16 单元，未载入；请分批复制。</string>
 </resources>

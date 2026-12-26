@@ -1,16 +1,27 @@
-﻿$ErrorActionPreference = "Stop"
-$root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
-$releaseDir = Join-Path $root "release"
+param([string]$Destination = "")
+$ErrorActionPreference = "Stop"
+$projectRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
+if (-not $Destination) { $Destination = Join-Path $projectRoot "release" }
+$releaseDir = [IO.Path]::GetFullPath($Destination)
 New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
-Remove-Item (Join-Path $releaseDir "keyboard_simulation_*") -Force -ErrorAction SilentlyContinue
-$windowsExe = Get-ChildItem (Join-Path $root "dist") -Filter "*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
-if ($windowsExe) {
-  Copy-Item $windowsExe.FullName (Join-Path $releaseDir "keyboard_simulation_windows.exe") -Force
-  Write-Host "Windows asset ready"
-} else {
-  Set-Content -Path (Join-Path $releaseDir "keyboard_simulation_windows.requires-local-build.txt") -Encoding UTF8 -Value "Build with PyInstaller on Windows first."
+$assets = @(
+  @{ Source = "dist/keyboard_simulation_windows.exe"; Name = "keyboard_simulation_windows.exe"; Kind = "Windows executable" },
+  @{ Source = "android/app/build/outputs/apk/debug/app-debug.apk"; Name = "keyboard_simulation_android-debug.apk"; Kind = "Android debug APK" }
+)
+$receipts = @()
+foreach ($asset in $assets) {
+  $sourcePath = Join-Path $projectRoot $asset.Source
+  if (-not (Test-Path -LiteralPath $sourcePath -PathType Leaf)) {
+    Write-Host "Not built: $($asset.Kind)"
+    continue
+  }
+  $outputPath = Join-Path $releaseDir $asset.Name
+  Copy-Item -LiteralPath $sourcePath -Destination $outputPath -Force
+  $hash = (Get-FileHash -LiteralPath $outputPath -Algorithm SHA256).Hash.ToLowerInvariant()
+  Set-Content -LiteralPath ($outputPath + ".sha256") -Value "$hash  $($asset.Name)" -Encoding ascii
+  $receipts += [pscustomobject][ordered]@{ name = $asset.Name; kind = $asset.Kind; bytes = (Get-Item -LiteralPath $outputPath).Length; sha256 = $hash; source = $asset.Source }
 }
-Set-Content -Path (Join-Path $releaseDir "keyboard_simulation_macos.requires-macos-build.txt") -Encoding UTF8 -Value "Build keyboard_simulation_macos.dmg on macOS."
-Set-Content -Path (Join-Path $releaseDir "keyboard_simulation_linux.requires-linux-build.txt") -Encoding UTF8 -Value "Build keyboard_simulation_linux on Linux."
-Set-Content -Path (Join-Path $releaseDir "keyboard_simulation_android.requires-android-build.txt") -Encoding UTF8 -Value "Build keyboard_simulation_android.apk with Android SDK/Gradle."
-Get-ChildItem $releaseDir -Filter "keyboard_simulation_*" | Select-Object Name, Length
+if ($receipts.Count -eq 0) { throw "No built assets found. Build Windows or Android before packaging." }
+[ordered]@{ version = "1.2.0"; generatedUtc = [DateTime]::UtcNow.ToString("o"); assets = @($receipts) } |
+  ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $releaseDir "build-receipt.json") -Encoding utf8
+$receipts | Format-Table name, bytes, sha256
